@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
+    <title>Valentine Card</title>
+</head>
+<body>
+    <div class="midcontainer">
+        <div class="imageh"><img src="hifasa.png"></div>
+    <div class="title">Nori, will you be my valentine?</div>
+    <div class="buttonscontainer">
+        <button id="yesBtn" data-label="Yes" class="rainbow-hover">
+            <span class="sp">Yes</span>
+        </button>
+        <button id="noBtn" data-label="No" class="rainbow-hover">
+            <span class="sp">No</span>
+        </button>    
+    </div>
+</div>
+
+<!-- overlay shown when Yes is clicked -->
+<div id="yesOverlay" class="yes-overlay" aria-hidden="true">
+  <div class="yes-overlay-content">
+    <img class="overlay-img" src="lovefasa.png" alt="Love Fasa">
+    <div class="overlay-text">i woof you :3</div>
+  </div>
+</div>
+
+
+<script>
+//copilot below =)
+// Button stays fixed at initial visual position and only avoids when cursor is very near
+(function(){
+  const btn = document.getElementById('noBtn');
+  if(!btn) return;
+
+  const edgePad = 8;
+  // measure while in flow
+  const startRect = btn.getBoundingClientRect();
+  let w = startRect.width, h = startRect.height;
+  // clamp initial position inside viewport with padding
+  let x = Math.min(Math.max(startRect.left, edgePad), Math.max(edgePad, window.innerWidth - w - edgePad));
+  let y = Math.min(Math.max(startRect.top, edgePad), Math.max(edgePad, window.innerHeight - h - edgePad));
+
+  // take out of flow and pin visually where it was
+  // insert a hidden placeholder so the buttons container keeps its spacing
+  const parent = btn.parentNode;
+  const placeholder = document.createElement('div');
+  placeholder.style.width = w + 'px';
+  placeholder.style.height = h + 'px';
+  placeholder.style.display = 'inline-block';
+  placeholder.style.visibility = 'hidden';
+  placeholder.style.flex = '0 0 auto';
+  parent.insertBefore(placeholder, btn);
+
+  Object.assign(btn.style, {
+    position: 'fixed',
+    left: '0px', top: '0px', margin: '0', zIndex: 9999,
+    willChange: 'transform', transition: 'none', touchAction: 'none'
+  });
+  btn.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+
+  // remeasure in case CSS changed when fixed
+  const r = btn.getBoundingClientRect();
+  w = r.width; h = r.height;
+
+  let vx = 0, vy = 0; // no initial drift
+  const friction = 0.88;      // damping
+  const maxSpeed = 56;
+  const avoidRadius = 70;     // only react when cursor is very near
+  const repulsionStrength = 1.1;
+
+  // start with mouse far away so button doesn't move on load
+  let mouse = { x: -9999, y: -9999 };
+
+  window.addEventListener('mousemove', (e) => {
+    mouse.x = e.clientX; mouse.y = e.clientY;
+  }, { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    if(e.touches && e.touches[0]){ mouse.x = e.touches[0].clientX; mouse.y = e.touches[0].clientY; }
+  }, { passive: true });
+
+  window.addEventListener('resize', () => {
+    const rr = btn.getBoundingClientRect(); w = rr.width; h = rr.height;
+    if(placeholder){ placeholder.style.width = w + 'px'; placeholder.style.height = h + 'px'; }
+    const maxX = Math.max(edgePad, window.innerWidth - w - edgePad);
+    const maxY = Math.max(edgePad, window.innerHeight - h - edgePad);
+    x = Math.min(Math.max(x, edgePad), maxX);
+    y = Math.min(Math.max(y, edgePad), maxY);
+    btn.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  });
+
+  function step(){
+    // re-measure occasionally
+    const rr = btn.getBoundingClientRect(); w = rr.width; h = rr.height;
+
+    const bx = x + w/2, by = y + h/2;
+    let dx = bx - mouse.x, dy = by - mouse.y;
+    let dist = Math.hypot(dx, dy);
+
+    if(dist < avoidRadius){
+      // push away from cursor
+      if(dist === 0){ dx = (Math.random()-0.5)*0.01; dy = (Math.random()-0.5)*0.01; dist = Math.hypot(dx,dy); }
+      const nx = dx / dist, ny = dy / dist;
+      const push = (avoidRadius - dist) / avoidRadius * repulsionStrength * 32;
+      vx += nx * push; vy += ny * push;
+    } else {
+      // if mouse not near, damp velocity quickly towards zero so it stays put
+      vx *= 0.6; vy *= 0.6;
+      if(Math.abs(vx) < 0.08) vx = 0;
+      if(Math.abs(vy) < 0.08) vy = 0;
+    }
+
+    // clamp speed
+    const speed = Math.hypot(vx, vy);
+    if(speed > maxSpeed){ vx = vx / speed * maxSpeed; vy = vy / speed * maxSpeed; }
+
+    // integrate
+    vx *= friction; vy *= friction;
+    x += vx; y += vy;
+
+    // bounds and simple bounce
+    const minX = edgePad, minY = edgePad;
+    const maxX = Math.max(edgePad, window.innerWidth - w - edgePad);
+    const maxY = Math.max(edgePad, window.innerHeight - h - edgePad);
+
+    let bounced = false;
+    if(x < minX){ x = minX; vx = Math.abs(vx) * 0.6 + 1.5; bounced = true; }
+    else if(x > maxX){ x = maxX; vx = -Math.abs(vx) * 0.6 - 1.5; bounced = true; }
+    if(y < minY){ y = minY; vy = Math.abs(vy) * 0.6 + 1.5; bounced = true; }
+    else if(y > maxY){ y = maxY; vy = -Math.abs(vy) * 0.6 - 1.5; bounced = true; }
+
+    // if bounced and still almost still, give small outward nudge
+    if(bounced && Math.hypot(vx,vy) < 1.2){
+      vx += (Math.random()-0.5)*6; vy += (Math.random()-0.5)*6;
+    }
+
+    btn.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    requestAnimationFrame(step);
+  }
+
+  requestAnimationFrame(step);
+})();
+</script>
+
+<script>
+// add handler to change image when Yes is tapped and show overlay
+document.addEventListener('DOMContentLoaded', function(){
+  const yes = document.getElementById('yesBtn');
+  if(!yes) return;
+  const overlay = document.getElementById('yesOverlay');
+  yes.addEventListener('click', function(){
+    // show overlay
+    if(overlay){ overlay.classList.add('visible'); overlay.setAttribute('aria-hidden', 'false'); }
+  }, { passive: true });
+
+  // allow clicking overlay to close it
+  if(overlay){
+    overlay.addEventListener('click', function(e){
+      if(e.target === overlay){ overlay.classList.remove('visible'); overlay.setAttribute('aria-hidden', 'true'); }
+    });
+  }
+});
+</script>
+
+</body>
+</html>
